@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <title>3D Storage</title>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    {% load static %}
+    <!-- ИЗМЕНЕНИЕ 1: Загружаем наши кастомные теги для пагинации -->
+    {% load gallery_extras %}
+    
+    <link rel="stylesheet" href="{% static 'gallery/style.css' %}">
+</head>
+
+<body>
+
+<!-- ИЗМЕНЕНИЕ 2: Блок уведомлений (ШАГ 5, удобно добавить сразу сюда) -->
+{% if messages %}
+    <div class="messages-container">
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+<header>
+    <h1>{{ page_title }}</h1>
+
+    <!-- Кнопка загрузки -->
+    <a href="{% url 'upload' %}" class="btn" style="background-color:#28a745;">
+        +Загрузить модель
+    </a>
+</header>
+
+<!-- Блок поиска и фильтров -->
+<div class="toolbar">
+    <form action="{% url 'home' %}" method="get" style="display: flex; width: 100%; gap: 10px; align-items: center;">
+        <input type="text" name="q" class="search-input"
+            placeholder="Найти 3D модель..."
+            value="{{ request.GET.q|default:'' }}">
+        
+        <select name="ordering" class="sort-select" onchange="this.form.submit()">
+            <option value="new" {% if request.GET.ordering == 'new' %}selected{% endif %}>Сначала новые</option>
+            <option value="old" {% if request.GET.ordering == 'old' %}selected{% endif %}>Сначала старые</option>
+            <option value="name" {% if request.GET.ordering == 'name' %}selected{% endif %}>По имени (А-Я)</option>
+        </select>
+        
+        <button type="submit" class="search-btn">Найти</button>
+        
+        {% if request.GET.q or request.GET.ordering %}
+            <a href="{% url 'home' %}" class="reset-link">✖ Сбросить</a>
+        {% endif %}
+    </form>
+</div>
+
+<main>
+    <div class="gallery-grid">
+        {% for asset in page_obj %}
+            <div class="asset-card">
+                <!-- PREVIEW -->
+                <div class="card-preview" id="model-container-{{ asset.id }}" data-url="{{ asset.file.url }}">
+                    🎲
+                </div>
+
+                <!-- INFO -->
+                <div class="card-info">
+                    <h3 class="card-title">{{ asset.title }}</h3>
+                    
+                    <div class="card-meta">
+                        <span>📅 {{ asset.created_at|date:"d M Y" }}</span>
+                        {% if asset.file %}
+                            <span style="float:right;">💾 {{ asset.file.size|filesizeformat }}</span>
+                        {% endif %}
+                    </div>
+
+                    <!-- DOWNLOAD -->
+                    {% if asset.file %}
+                        <a href="{{ asset.file.url }}" class="btn" download>Скачать .glb</a>
+                    {% else %}
+                        <span style="color:red;">Файл потерян</span>
+                    {% endif %}
+                </div>
+            </div>
+        {% empty %}
+            <div style="grid-column: 1 / -1; text-align: center; padding: 40px;">
+                {% if request.GET.q %}
+                    <h3>По запросу "<b>{{ request.GET.q }}</b>" ничего не найдено 🕵️‍♂️</h3>
+                    <p>Попробуйте изменить запрос или <a href="{% url 'home' %}">сбросить фильтры</a>.</p>
+                {% else %}
+                    <h3>База пуста</h3>
+                    <p>Загрузите первую модель!</p>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div> <!-- Конец .gallery-grid -->
+
+    <!-- ИЗМЕНЕНИЕ 3: БЛОК ПАГИНАЦИИ (ШАГ 4) -->
+    <!-- Вставляем сразу после закрывающего </div> галереи -->
+    <div class="pagination">
+        <span class="step-links">
+            {% if page_obj.has_previous %}
+                <!-- Используем наш тег param_replace: сохраняем все параметры, меняем только page -->
+                <a href="?{% param_replace request page=1 %}">&laquo; Первая</a>
+                <a href="?{% param_replace request page=page_obj.previous_page_number %}">Назад</a>
+            {% endif %}
+
+            <span class="current">
+                Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}
+            </span>
+
+            {% if page_obj.has_next %}
+                <a href="?{% param_replace request page=page_obj.next_page_number %}">Далее</a>
+                <a href="?{% param_replace request page=page_obj.paginator.num_pages %}">Последняя &raquo;</a>
+            {% endif %}
+        </span>
+    </div>
+    <!-- КОНЕЦ БЛОКА ПАГИНАЦИИ -->
+
+</main>
+
+<script type="module">
+    import { loadModel } from "{% static 'gallery/js/viewer.js' %}";
+    const containers = document.querySelectorAll('.card-preview');
+    containers.forEach(container => {
+        const id = container.id;
+        const url = container.dataset.url;
+        if (url) {
+            loadModel(id, url);
+        }
+    });
+</script>
+
+</body>
+</html>
